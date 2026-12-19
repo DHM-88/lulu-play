@@ -74,8 +74,8 @@ const totalLevels=LD.reduce((a,w)=>a+w.length,0);
 function nextLevel(){for(let w=0;w<LD.length;w++)for(let l=0;l<LD[w].length;l++)if(!stars(w,l)&&unlocked(w,l))return [w,l];return [LD.length-1,LD[LD.length-1].length-1];}
 
 /* ================= AUDIO ================= */
-let ac=null,mTimer=null,theme=0;
-function initAudio(){if(ac)return;try{ac=new (window.AudioContext||window.webkitAudioContext)();}catch(e){}setMusic();}
+let ac=null,theme=0;
+function initAudio(){if(ac)return;try{ac=new (window.AudioContext||window.webkitAudioContext)();}catch(e){}}
 function tone(f,d,type,vol,slide){if(!ac)return;try{const o=ac.createOscillator(),g=ac.createGain(),t=ac.currentTime;o.type=type||'sine';o.frequency.setValueAtTime(f,t);if(slide)o.frequency.exponentialRampToValueAtTime(Math.max(30,f*slide),t+d);
   g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(vol||.15,t+.012);g.gain.exponentialRampToValueAtTime(.0001,t+d);o.connect(g).connect(ac.destination);o.start(t);o.stop(t+d+.05);}catch(e){}}
 const sfx={
@@ -94,10 +94,6 @@ const sfx={
   click:()=>S.sound&&tone(600,.05,'sine',.06),
   coin:()=>S.sound&&[0,7].forEach((n,i)=>setTimeout(()=>tone(1046*Math.pow(2,n/12),.15,'square',.05),i*70))
 };
-function setMusic(){clearInterval(mTimer);if(!ac||!S.music)return;const sc=[0,2,4,7,9,12,14,16];let i=0;
-  mTimer=setInterval(()=>{if(document.hidden)return;const b=WORLDS[theme].root;
-    if(Math.random()<.55)tone(b*Math.pow(2,sc[(Math.random()*sc.length)|0]/12),1.8,'sine',.028);
-    if(i++%8===0)tone(b/2,3.2,'triangle',.03);},440);}
 const buzz=ms=>{if(S.vib&&navigator.vibrate)try{navigator.vibrate(ms);}catch(e){}};
 
 /* ================= PORTRAITS (SVG) ================= */
@@ -611,7 +607,7 @@ $('bAdCoins').onclick=async()=>{sfx.click();if(S.ads.d!==today())S.ads={d:today(
   if(await Ads.rewarded()){S.ads.n++;S.coins+=40;save();coins();shopView();}};
 $('bBuyHints').onclick=()=>{sfx.click();if(S.coins<75){toast('عملاتك ما تكفي');return;}S.coins-=75;S.hints+=3;save();coins();sfx.coin();toast('+3 تلميحات');};
 document.querySelectorAll('[data-iap]').forEach(b=>b.onclick=()=>{sfx.click();Store.buy(b.dataset.iap);});
-document.querySelectorAll('.set[data-set]').forEach(b=>b.onclick=()=>{const k=b.dataset.set;S[k]=!S[k];save();setView();if(k==='music'){initAudio();setMusic();}sfx.click();});
+document.querySelectorAll('.set[data-set]').forEach(b=>b.onclick=()=>{const k=b.dataset.set;S[k]=!S[k];save();setView();sfx.click();});
 $('bStory').onclick=()=>{sfx.click();talk(STORY.pro);};
 $('bWipe').onclick=()=>{modal('مسح التقدم؟','<p>بتنمسح كل النجوم والعملات والأشكال. ما تقدر ترجعها.</p>',[{t:'امسح',c:'pink',f:()=>{const keep={sound:S.sound,music:S.music,vib:S.vib,pad:S.pad};S=Object.assign(JSON.parse(JSON.stringify(DEF)),keep);save();dressHero();lv=null;go('home');toast('بدأت من جديد');}},{t:'إلغاء',c:'alt'}]);};
 

@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>أصوات العوالم</title>
+<meta name="claude:search" content="A listening page in Arabic for the six worlds of a 3D puzzle game: tap a world to hear its nature soundscape, such as icy wind with tinkling crystals, desert wind with a distant camel bell, forest birds and crickets, echoing cave drips, crackling volcano fire, and wind whistling through castle walls. Colourful world cards with play buttons and a volume slider. The sounds are synthesized live in the browser.">
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Baloo+Bhaijaan+2:wght@500;700;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:#141a45;color:#fff;font:16px/1.5 'Baloo Bhaijaan 2',system-ui,Tahoma,sans-serif;direction:rtl;overflow-x:clip}
+header{padding:calc(env(safe-area-inset-top,0px) + 28px) max(5vw,16px,env(safe-area-inset-right,0px)) 8px max(5vw,16px,env(safe-area-inset-left,0px));max-width:1000px;margin:0 auto}
+h1{margin:0;font-size:clamp(34px,8vw,50px);line-height:1.05;font-weight:800}
+header p{margin:8px 0 0;font-size:17px;opacity:.88;max-width:60ch}
+.vol{display:flex;align-items:center;gap:12px;margin-top:16px;font-weight:700}
+.vol input{flex:1;max-width:260px;accent-color:#ff8a3d;height:44px}
+main{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,290px),1fr));gap:14px;padding:16px max(5vw,16px,env(safe-area-inset-right,0px)) calc(env(safe-area-inset-bottom,0px) + 32px) max(5vw,16px,env(safe-area-inset-left,0px));max-width:1000px;margin:0 auto}
+.w{position:relative;border:0;border-radius:26px;padding:20px 20px 18px;color:#fff;text-align:right;font:inherit;cursor:pointer;display:flex;flex-direction:column;gap:6px;min-height:170px;box-shadow:0 6px 0 rgba(0,0,0,.3);overflow:hidden}
+.w b{font-size:26px;line-height:1.1;font-weight:800;text-shadow:0 2px 6px rgba(0,0,0,.3)}
+.w span{font-size:16px;opacity:.95}
+.w i{position:absolute;left:16px;bottom:16px;width:58px;height:58px;border-radius:50%;background:rgba(255,255,255,.92);display:grid;place-items:center;box-shadow:0 4px 12px rgba(0,0,0,.25)}
+.w i svg{width:26px;height:26px;fill:#23214f}
+.w .bars{display:flex;gap:4px;align-items:flex-end;height:22px;margin-top:auto;visibility:hidden}
+.w .bars em{width:5px;border-radius:3px;background:#fff;height:30%}
+.w.on{outline:4px solid #fff;outline-offset:-4px}
+.w.on .bars{visibility:visible}
+.w.on .bars em{animation:bar .9s ease-in-out infinite alternate}
+.w.on .bars em:nth-child(2){animation-delay:.2s}.w.on .bars em:nth-child(3){animation-delay:.4s}.w.on .bars em:nth-child(4){animation-delay:.1s}.w.on .bars em:nth-child(5){animation-delay:.3s}
+@keyframes bar{to{height:100%}}
+.w:focus-visible{outline:4px solid #ffc83d;outline-offset:2px}
+.note{grid-column:1/-1;font-size:15px;opacity:.8;margin:4px 2px 0}
+@media(prefers-reduced-motion:reduce){.w.on .bars em{animation:none;height:70%}}
+</style>
+</head>
+<body>
+
+<header>
+  <h1>أصوات العوالم</h1>
+  <p>اضغط على أي عالم وتسمع صوته. هذي الأصوات بتصير بدل الموسيقى في اللعبة.</p>
+  <label class="vol" for="vol">الصوت <input id="vol" type="range" min="0" max="1" step="0.05" value="0.7"></label>
+</header>
+<main id="list"></main>
+
+<script src="ambience.js"></script>
+<script>
+{
+const W=[
+ ['جزر الجليد','رياح باردة ناعمة، وبلّور ثلج يرن','#1b2a6b','#2f7fc0','#7fdbe6'],
+ ['صحراء الكثبان','ريح دافية ورمل يتطاير، وجرس ناقة من بعيد','#6a2a5a','#e0704a','#ffd08a'],
+ ['الغابة المقفلة','حفيف أوراق، وعصافير، وصرصور الليل','#0f3d3a','#2c8a6a','#8fd89a'],
+ ['كهوف البلّور','قطرات ماء تتردد، وطنين البلّور العميق','#0e0a2a','#2e2070','#6a4fc0'],
+ ['جبل البركان','هدير من تحت الأرض، ونار تفرقع، وحمم تغلي','#1e0707','#7a1e12','#ff8a3e'],
+ ['قلعة الضباب','رياح تصفّر بين الأسوار، وجرس بعيد','#23243f','#5a5a8a','#a8a3c9']
+];
+const play='<svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>',stop='<svg viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="2"/></svg>';
+const list=document.getElementById('list');
+list.innerHTML=W.map((w,i)=>`<button class="w" data-i="${i}" style="background:linear-gradient(135deg,${w[2]},${w[3]} 60%,${w[4]})" aria-pressed="false"><b>${w[0]}</b><span>${w[1]}</span><div class="bars"><em></em><em></em><em></em><em></em><em></em></div><i>${play}</i></button>`).join('')
+ +'<p class="note">ارفع صوت جوالك، وفي الآيفون تأكد إن زر الصامت مقفل.</p>';
+const amb=new LuluAmbience();
+list.addEventListener('click',e=>{const b=e.target.closest('.w');if(!b)return;const i=+b.dataset.i,on=b.classList.contains('on');
+  document.querySelectorAll('.w').forEach(x=>{x.classList.remove('on');x.setAttribute('aria-pressed','false');x.querySelector('i').innerHTML=play;});
+  if(on){amb.stop();return;}
+  amb.play(i);b.classList.add('on');b.setAttribute('aria-pressed','true');b.querySelector('i').innerHTML=stop;});
+document.getElementById('vol').addEventListener('input',e=>amb.setVolume(+e.target.value));
+}
+</script>
+</body>
+</html>
