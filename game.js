@@ -2,7 +2,7 @@
 {
 document.documentElement.lang='ar';document.documentElement.dir='rtl';
 const C=window.LuluCore,LD=window.LEVEL_DATA,$=id=>document.getElementById(id);
-const VERSION='1.0';
+const VERSION='1.1';
 
 /* ================= DATA ================= */
 const WORLDS=[
@@ -54,7 +54,7 @@ const TIPS={'0-0':'اسحب بإصبعك في أي اتجاه، وبتتزحلق
    Outside claude.ai the owner opens the codes by tapping the version line in Settings 5 times and typing the owner PIN (stored only as pinHash). */
 const ACCESS={on:true,secret:'e9e849b2eff8901a',pinHash:2594798995,extra:[]};
 /* ================= SAVE ================= */
-const DEF={coins:60,best:{},hints:3,skin:'pearl',owned:['pearl'],sound:true,music:true,vib:true,pad:null,noAds:false,day:'',streak:0,daily:{},seen:{},ads:{d:'',n:0},wins:0};
+const DEF={coins:60,best:{},hints:3,skin:'pearl',owned:['pearl'],sound:true,amb:true,vib:true,pad:null,noAds:false,day:'',streak:0,daily:{},seen:{},ads:{d:'',n:0},wins:0};
 let S=JSON.parse(JSON.stringify(DEF));
 function loadSave(d){
   let j=d&&d.S;
@@ -75,7 +75,13 @@ function nextLevel(){for(let w=0;w<LD.length;w++)for(let l=0;l<LD[w].length;l++)
 
 /* ================= AUDIO ================= */
 let ac=null,theme=0;
-function initAudio(){if(ac)return;try{ac=new (window.AudioContext||window.webkitAudioContext)();}catch(e){}}
+function initAudio(){audioOn=true;if(!ac){try{ac=new (window.AudioContext||window.webkitAudioContext)();}catch(e){}}updateAmb();}
+/* world ambience (nature sounds per world, see ambience.js) — replaces background music */
+const amb=window.LuluAmbience?new LuluAmbience():null;let audioOn=false;
+if(amb)amb.vol=.55;
+function updateAmb(){if(!amb)return;const locked=!$('lock').classList.contains('hide'),inAd=!$('ad').classList.contains('hide');
+  if(!audioOn||!S.amb||locked||inAd||document.hidden)amb.stop();else amb.play(theme);}
+document.addEventListener('visibilitychange',()=>updateAmb());
 function tone(f,d,type,vol,slide){if(!ac)return;try{const o=ac.createOscillator(),g=ac.createGain(),t=ac.currentTime;o.type=type||'sine';o.frequency.setValueAtTime(f,t);if(slide)o.frequency.exponentialRampToValueAtTime(Math.max(30,f*slide),t+d);
   g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(vol||.15,t+.012);g.gain.exponentialRampToValueAtTime(.0001,t+d);o.connect(g).connect(ac.destination);o.start(t);o.stop(t+d+.05);}catch(e){}}
 const sfx={
@@ -233,7 +239,7 @@ function applyTheme(w){
   hemi.color.set(T.sky[2]);hemi.groundColor.set(T.sky[0]);
   mat.cloud.color.set(T.sky[2]).lerp(new THREE.Color(0xffffff),.6);mat.cloud.opacity=w===4?.5:.88;
   pMat.color.setHex(T.part[0]);pMat.size=T.part[2];
-  const tc=document.querySelector('meta[name=theme-color]');if(tc)tc.content=T.sky[0];
+  const tc=document.querySelector('meta[name=theme-color]');if(tc)tc.content=T.sky[0];if(audioOn)updateAmb();
 }
 
 /* ================= LEVEL ================= */
@@ -508,19 +514,19 @@ const Ads={
   async init(){if(!native())return;try{await Capacitor.Plugins.AdMob.initialize({initializeForTesting:false});this.ready=true;}catch(e){}},
   async interstitial(){
     if(S.noAds)return;
-    if(native()){try{const A=Capacitor.Plugins.AdMob;await A.prepareInterstitial({adId:ADS_IDS.interstitial});await A.showInterstitial();}catch(e){}return;}
+    if(native()){amb&&amb.stop();try{const A=Capacitor.Plugins.AdMob;await A.prepareInterstitial({adId:ADS_IDS.interstitial});await A.showInterstitial();}catch(e){}updateAmb();return;}
     await mockAd(3,false);
   },
   async rewarded(){
-    if(native()){try{const A=Capacitor.Plugins.AdMob;await A.prepareRewardVideoAd({adId:ADS_IDS.rewarded});const r=await A.showRewardVideoAd();return !!r;}catch(e){toast('الإعلان مو متوفر الحين');return false;}}
+    if(native()){amb&&amb.stop();try{const A=Capacitor.Plugins.AdMob;await A.prepareRewardVideoAd({adId:ADS_IDS.rewarded});const r=await A.showRewardVideoAd();updateAmb();return !!r;}catch(e){updateAmb();toast('الإعلان مو متوفر الحين');return false;}}
     return mockAd(5,true);
   }
 };
 function mockAd(sec,reward){return new Promise(res=>{
-  const ov=$('ad'),cl=$('adClose'),cnt=$('adCount');ov.classList.remove('hide');cl.classList.add('hide');let n=sec;
+  const ov=$('ad'),cl=$('adClose'),cnt=$('adCount');ov.classList.remove('hide');updateAmb();cl.classList.add('hide');let n=sec;
   const tick=()=>{cnt.textContent=reward?`المكافأة بعد ${n} ثواني`:`تقدر تقفل بعد ${n}`;if(n--<=0){clearInterval(iv);cnt.textContent=reward?'حصلت المكافأة!':'';cl.classList.remove('hide');}};
   const iv=setInterval(tick,1000);tick();
-  cl.onclick=()=>{ov.classList.add('hide');if(reward){sfx.coin();}res(true);};
+  cl.onclick=()=>{ov.classList.add('hide');updateAmb();if(reward){sfx.coin();}res(true);};
 });}
 
 /* In-app purchases: wire to cordova-plugin-purchase (CdvPurchase) in the native build — see README. */
@@ -607,9 +613,9 @@ $('bAdCoins').onclick=async()=>{sfx.click();if(S.ads.d!==today())S.ads={d:today(
   if(await Ads.rewarded()){S.ads.n++;S.coins+=40;save();coins();shopView();}};
 $('bBuyHints').onclick=()=>{sfx.click();if(S.coins<75){toast('عملاتك ما تكفي');return;}S.coins-=75;S.hints+=3;save();coins();sfx.coin();toast('+3 تلميحات');};
 document.querySelectorAll('[data-iap]').forEach(b=>b.onclick=()=>{sfx.click();Store.buy(b.dataset.iap);});
-document.querySelectorAll('.set[data-set]').forEach(b=>b.onclick=()=>{const k=b.dataset.set;S[k]=!S[k];save();setView();sfx.click();});
+document.querySelectorAll('.set[data-set]').forEach(b=>b.onclick=()=>{const k=b.dataset.set;S[k]=!S[k];save();setView();sfx.click();if(k==='amb')updateAmb();});
 $('bStory').onclick=()=>{sfx.click();talk(STORY.pro);};
-$('bWipe').onclick=()=>{modal('مسح التقدم؟','<p>بتنمسح كل النجوم والعملات والأشكال. ما تقدر ترجعها.</p>',[{t:'امسح',c:'pink',f:()=>{const keep={sound:S.sound,music:S.music,vib:S.vib,pad:S.pad};S=Object.assign(JSON.parse(JSON.stringify(DEF)),keep);save();dressHero();lv=null;go('home');toast('بدأت من جديد');}},{t:'إلغاء',c:'alt'}]);};
+$('bWipe').onclick=()=>{modal('مسح التقدم؟','<p>بتنمسح كل النجوم والعملات والأشكال. ما تقدر ترجعها.</p>',[{t:'امسح',c:'pink',f:()=>{const keep={sound:S.sound,amb:S.amb,vib:S.vib,pad:S.pad};S=Object.assign(JSON.parse(JSON.stringify(DEF)),keep);save();dressHero();lv=null;go('home');toast('بدأت من جديد');}},{t:'إلغاء',c:'alt'}]);};
 
 
 /* ================= ACCESS LOCK ================= */
@@ -627,7 +633,7 @@ function checkCode(c){
   return 0;}
 let isOwner=false;
 function accessOk(){if(!ACCESS.on||native()||isOwner)return true;try{const a=JSON.parse(localStorage.getItem('lulu.access')||'null');return !!(a&&a.exp>Date.now());}catch(e){return false;}}
-function lockCheck(){const ok=accessOk();$('lock').classList.toggle('hide',ok);if(!ok){$('lockPor').innerHTML=POR.lulu();}}
+function lockCheck(){const ok=accessOk();$('lock').classList.toggle('hide',ok);if(!ok){$('lockPor').innerHTML=POR.lulu();}updateAmb();}
 $('lockForm').addEventListener('submit',e=>{e.preventDefault();const c=$('lockIn').value.replace(/\D/g,'');const exp=checkCode(c);
   if(!exp){$('lockErr').textContent='الرمز غير صحيح أو انتهت صلاحيته';$('lockIn').select();buzz(60);return;}
   try{localStorage.setItem('lulu.access',JSON.stringify({exp}));}catch(e){}
