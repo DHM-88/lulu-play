@@ -73,11 +73,50 @@ P.play=function(i){
     [220,221.6,330.4].forEach((f,k)=>{const o=T(ac.createOscillator());o.frequency.value=f;const g=gain(k===2?.006:.012);o.connect(g).connect(out);o.start();lfo(R(.05,.12),.006,g.gain);});
     every(700,2600,()=>{const f=R(900,1700);const bend=(fr,t)=>{fr.exponentialRampToValueAtTime(f*.45,t+.035);fr.exponentialRampToValueAtTime(f*1.3,t+.09);};
       tone('sine',f,R(.05,.1),.002,.12,wet,bend);tone('sine',f,R(.02,.04),.002,.1,out,bend);});
-  }else if(i===4){ // volcano: deep rumble, crackling fire, bubbling lava
-    const r=bed('b','lowpass',110,.7,.75);lfo(.13,.25,r.g.gain);
-    every(25,220,()=>burst(R(.003,.012),'highpass',R(1800,4500),R(.04,.16)));
-    every(500,1800,()=>{const f=R(110,220);tone('sine',f,R(.06,.12),.005,.12,out,(fr,t)=>fr.exponentialRampToValueAtTime(f*2.4,t+.1));});
-    every(4000,9000,()=>burst(.25,'lowpass',300,.35));
+  }else if(i===4){ // volcano, modelled on field recordings (USGS Kilauea, La Palma, Bardarbunga):
+    // deep tremor made audible on phone speakers, churning lava "surf" from degassing,
+    // glassy crust cracking like breaking glass / popcorn, viscous bubble bursts with splashes,
+    // and an occasional gas explosion: low thump, jet-like roar, then falling spatter.
+    const pan=(dest,p)=>{if(!ac.createStereoPanner)return dest;const s=ac.createStereoPanner();s.pan.value=p;s.connect(dest);return s;};
+    const sat=k=>{const ws=ac.createWaveShaper(),c=new Float32Array(1024);for(let j=0;j<1024;j++){const x=j/511.5-1;c[j]=Math.tanh(k*x)/Math.tanh(k);}ws.curve=c;return ws;};
+    // 1) tremor: sub rumble, saturated so its harmonics (100-250 Hz) reach small speakers
+    {const n=noise('b'),lp=filt('lowpass',70,.9),pre=gain(4),ws=T(sat(2.2)),lp2=filt('lowpass',240,.6),hp=filt('highpass',28,.7),g=gain(.13);
+     n.connect(lp).connect(pre).connect(ws).connect(lp2).connect(hp).connect(g).connect(out);
+     lfo(.071,.035,g.gain);lfo(.183,.022,g.gain);lfo(.043,22,lp.frequency);}
+    // audible growl band for phone speakers (100-300 Hz)
+    {const n=noise('b'),bp=filt('bandpass',170,1.1),bp2=filt('bandpass',260,1.4),g=gain(.9),g2=gain(.5);n.connect(bp).connect(g).connect(out);n.connect(bp2).connect(g2).connect(out);lfo(.09,.35,g.gain);lfo(.13,.2,g2.gain);lfo(.05,40,bp.frequency);}
+    // 2) churning lava surf: pink noise swells like waves breaking
+    const sF=filt('bandpass',420,.55),sL=filt('lowpass',1500,.5),sG=gain(.09),sW=gain(.35);
+    noise('p').connect(sF).connect(sL).connect(sG).connect(out);sG.connect(sW).connect(wet);
+    every(2200,5500,()=>{const t=ac.currentTime,at=R(.6,1.8),dc=R(1.5,3.5);sG.gain.cancelScheduledValues(t);sG.gain.setTargetAtTime(R(.25,.5),t,at/3);sG.gain.setTargetAtTime(.09,t+at,dc/3);sF.frequency.setTargetAtTime(R(280,620),t,.8);});
+    // 3) glassy crust: tiny resonant clicks in clusters, density drifting
+    let heat=.6;every(3000,3000,()=>{heat=Math.min(1,Math.max(.25,heat+R(-.2,.2)));});
+    const tink=v=>{const t=ac.currentTime,n=ac.createBufferSource();n.buffer=this.white;const bp=ac.createBiquadFilter();bp.type='bandpass';bp.frequency.value=R(1800,6500);bp.Q.value=R(8,22);
+      const g=ac.createGain();env(g,t,.001,(v||1)*R(1.2,3.2),R(.012,.05));n.connect(bp).connect(g).connect(pan(out,R(-.8,.8)));n.start(t,R(0,9));n.stop(t+.12);};
+    every(140,800,()=>{if(Math.random()>heat)return;const k=1+((Math.random()*6)|0);for(let j=0;j<k;j++)s.timers.push(setTimeout(()=>s.alive&&tink(),j*R(12,70)));});
+    // hollow pops, like wood in a fireplace but duller
+    every(500,2200,()=>{const t=ac.currentTime,n=ac.createBufferSource();n.buffer=this.white;const bp=ac.createBiquadFilter();bp.type='bandpass';bp.frequency.value=R(500,1300);bp.Q.value=R(2,5);
+      const g=ac.createGain();env(g,t,.001,R(.6,1.4),R(.02,.05));n.connect(bp).connect(g).connect(pan(out,R(-.7,.7)));n.start(t,R(0,9));n.stop(t+.1);});
+    // 4) viscous bubble burst + lava splash
+    const plop=big=>{const t=ac.currentTime,dst=pan(out,R(-.6,.6)),f=R(70,130)*(big?.7:1);
+      [[1,1],[2.1,.35]].forEach(([m,amp])=>{const o=ac.createOscillator(),g=ac.createGain();o.frequency.setValueAtTime(f*m*1.6,t);o.frequency.exponentialRampToValueAtTime(f*m*.6,t+.12);
+        env(g,t,.006,(big?.45:.25)*amp,.15);o.connect(g).connect(dst);o.start(t);o.stop(t+.3);});
+      const n=ac.createBufferSource();n.buffer=this.pink;const bp=ac.createBiquadFilter();bp.type='bandpass';bp.frequency.value=R(700,1600);bp.Q.value=.9;const g2=ac.createGain(),w2=ac.createGain();w2.gain.value=.5;
+      g2.gain.setValueAtTime(.0001,t);g2.gain.setValueAtTime(.0001,t+.03);g2.gain.exponentialRampToValueAtTime(big?.5:.22,t+.05);g2.gain.exponentialRampToValueAtTime(.0001,t+.05+R(.15,.4)*(big?1.6:1));
+      n.connect(bp).connect(g2).connect(dst);g2.connect(w2).connect(wet);n.start(t,R(0,9));n.stop(t+1.2);
+      if(big)for(let j=0;j<6;j++)s.timers.push(setTimeout(()=>s.alive&&tink(.7),R(250,1400)));};
+    every(900,3200,()=>plop(Math.random()<.2));
+    // 5) gas explosion: thump through saturation, jet roar sweeping up then down, spatter falling back
+    const boomIn=gain(1),boomWs=T(sat(3)),boomLp=filt('lowpass',420,.7),boomOut=gain(.4),boomWet=gain(.6);
+    boomIn.connect(boomWs).connect(boomLp).connect(boomOut).connect(out);boomOut.connect(boomWet).connect(wet);
+    const blast=()=>{const t=ac.currentTime;
+      const o=ac.createOscillator(),g=ac.createGain();o.frequency.setValueAtTime(68,t);o.frequency.exponentialRampToValueAtTime(30,t+.6);env(g,t,.01,1.4,1);o.connect(g).connect(boomIn);o.start(t);o.stop(t+1.2);
+      const n=ac.createBufferSource();n.buffer=this.pink;const bp=ac.createBiquadFilter();bp.type='bandpass';bp.Q.value=.7;bp.frequency.setValueAtTime(260,t);bp.frequency.exponentialRampToValueAtTime(950,t+.4);bp.frequency.exponentialRampToValueAtTime(320,t+3.2);
+      const g2=ac.createGain(),w2=ac.createGain();w2.gain.value=.5;g2.gain.setValueAtTime(.0001,t);g2.gain.exponentialRampToValueAtTime(.42,t+.15);g2.gain.exponentialRampToValueAtTime(.0001,t+3.4);
+      n.connect(bp).connect(g2).connect(out);g2.connect(w2).connect(wet);n.start(t,R(0,6));n.stop(t+3.6);
+      for(let j=0;j<14;j++)s.timers.push(setTimeout(()=>{if(!s.alive)return;Math.random()<.35?plop(false):tink(.8);},R(700,3500)));
+      heat=1;};
+    s.timers.push(setTimeout(()=>s.alive&&blast(),R(4000,7000)));every(14000,28000,blast);
   }else if(i===5){ // fog castle: whistling wind through walls, low wind, distant tolling bell
     wind(330,1.2,.45,.2,120);
     const wh=bed('p','bandpass',540,18,.16);lfo(.045,200,wh.fl.frequency);lfo(.07,.08,wh.g.gain);
