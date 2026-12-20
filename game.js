@@ -507,7 +507,11 @@ let tt;function toast(m){const t=$('toast');t.textContent=m;t.classList.add('on'
 /* ================= ADS (AdMob-ready) =================
    In the native app (Capacitor + @capacitor-community/admob) real ads are shown.
    In the browser a demo placeholder stands in. Replace the test unit ids in ADS_IDS before release. */
-const ADS_IDS={interstitial:'ca-app-pub-3940256099942544/1033173712',rewarded:'ca-app-pub-3940256099942544/5224354917'};
+/* ADS_LIVE=false -> Google test ads (safe for testing; never click your own real ads). Set true ONLY for the Google Play release build. */
+const ADS_LIVE=false;
+const ADS_REAL={interstitial:'ca-app-pub-4396499123292679/7504077033',rewarded:'ca-app-pub-4396499123292679/6602058904'};
+const ADS_TEST={interstitial:'ca-app-pub-3940256099942544/1033173712',rewarded:'ca-app-pub-3940256099942544/5224354917'};
+const ADS_IDS=ADS_LIVE?ADS_REAL:ADS_TEST;
 const native=()=>!!(window.Capacitor&&window.Capacitor.isNativePlatform&&window.Capacitor.isNativePlatform());
 const Ads={
   ready:false,
