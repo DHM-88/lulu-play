@@ -511,14 +511,14 @@ const ADS_IDS={interstitial:'ca-app-pub-3940256099942544/1033173712',rewarded:'c
 const native=()=>!!(window.Capacitor&&window.Capacitor.isNativePlatform&&window.Capacitor.isNativePlatform());
 const Ads={
   ready:false,
-  async init(){if(!native())return;try{await Capacitor.Plugins.AdMob.initialize({initializeForTesting:false});this.ready=true;}catch(e){}},
+  async init(){if(!native())return;try{await Capacitor.Plugins.AdMob.initialize({initializeForTesting:false,tagForChildDirectedTreatment:true,tagForUnderAgeOfConsent:true,maxAdContentRating:'General'});this.ready=true;}catch(e){}},
   async interstitial(){
     if(S.noAds)return;
-    if(native()){amb&&amb.stop();try{const A=Capacitor.Plugins.AdMob;await A.prepareInterstitial({adId:ADS_IDS.interstitial});await A.showInterstitial();}catch(e){}updateAmb();return;}
+    if(native()){amb&&amb.stop();try{const A=Capacitor.Plugins.AdMob;await A.prepareInterstitial({adId:ADS_IDS.interstitial,npa:true});await A.showInterstitial();}catch(e){}updateAmb();return;}
     await mockAd(3,false);
   },
   async rewarded(){
-    if(native()){amb&&amb.stop();try{const A=Capacitor.Plugins.AdMob;await A.prepareRewardVideoAd({adId:ADS_IDS.rewarded});const r=await A.showRewardVideoAd();updateAmb();return !!r;}catch(e){updateAmb();toast('الإعلان مو متوفر الحين');return false;}}
+    if(native()){amb&&amb.stop();try{const A=Capacitor.Plugins.AdMob;await A.prepareRewardVideoAd({adId:ADS_IDS.rewarded,npa:true});const r=await A.showRewardVideoAd();updateAmb();return !!r;}catch(e){updateAmb();toast('الإعلان مو متوفر الحين');return false;}}
     return mockAd(5,true);
   }
 };
