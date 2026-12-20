@@ -52,7 +52,8 @@ const TIPS={'0-0':'اسحب بإصبعك في أي اتجاه، وبتتزحلق
    Fixed codes of your choice go in EXTRA, e.g. {code:'246810',until:'2027-01-31'}.
    Change SECRET to make every old code stop working. Not used in the store app.
    Outside claude.ai the owner opens the codes by tapping the version line in Settings 5 times and typing the owner PIN (stored only as pinHash). */
-const ACCESS={on:true,secret:'e9e849b2eff8901a',pinHash:2594798995,extra:[]};
+/* app:true -> the Android test app is locked too. Set app:false for the Google Play release build. */
+const ACCESS={on:true,app:true,secret:'e9e849b2eff8901a',pinHash:2594798995,extra:[]};
 /* ================= SAVE ================= */
 const DEF={coins:60,best:{},hints:3,skin:'pearl',owned:['pearl'],sound:true,amb:true,vib:true,pad:null,noAds:false,day:'',streak:0,daily:{},seen:{},ads:{d:'',n:0},wins:0};
 let S=JSON.parse(JSON.stringify(DEF));
@@ -636,7 +637,7 @@ function checkCode(c){
   for(const e of ACCESS.extra){const until=new Date(e.until+'T23:59:59');if(c===String(e.code)&&until>new Date())return until.getTime();}
   return 0;}
 let isOwner=false;
-function accessOk(){if(!ACCESS.on||native()||isOwner)return true;try{const a=JSON.parse(localStorage.getItem('lulu.access')||'null');return !!(a&&a.exp>Date.now());}catch(e){return false;}}
+function accessOk(){if(!ACCESS.on||(native()&&!ACCESS.app)||isOwner)return true;try{const a=JSON.parse(localStorage.getItem('lulu.access')||'null');return !!(a&&a.exp>Date.now());}catch(e){return false;}}
 function lockCheck(){const ok=accessOk();$('lock').classList.toggle('hide',ok);if(!ok){$('lockPor').innerHTML=POR.lulu();}updateAmb();}
 $('lockForm').addEventListener('submit',e=>{e.preventDefault();const c=$('lockIn').value.replace(/\D/g,'');const exp=checkCode(c);
   if(!exp){$('lockErr').textContent='الرمز غير صحيح أو انتهت صلاحيته';$('lockIn').select();buzz(60);return;}
